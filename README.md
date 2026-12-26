@@ -32,7 +32,7 @@ acquisition library (that's `liq-data`), or a signal generator
 
 ```
 liq-data      ← provides universe definitions + bars + calendar
-liq-store     ← provides cross-sectional read_multi
+liq-store     ← persists ScanResults (bars are read through liq-data)
 liq-features  ← optional, for feature-based predicates (v2)
    │
    └──→ liq-scan ──→ persisted ScanResults (in liq-store)
@@ -51,6 +51,8 @@ liq-scan execute \
   --window trading_minutes:390 \
   --threshold 5 \
   --direction either \
+  --purpose dev_smoke \
+  --arm-id my-diagnostic \
   --output json
 
 # Run a persisted historical sweep from a ScanQueryTemplate YAML file.
@@ -59,8 +61,14 @@ liq-scan sweep \
   --start 2024-01-01 \
   --end 2024-12-31 \
   --cadence session_close \
+  --purpose dev_smoke \
+  --arm-id my-diagnostic \
   --output json
 ```
+
+Every bar read goes through `liq-data`'s `DataService` and declares
+`--purpose`/`--arm-id` (no default). Research purposes are checked
+against the lockbox ledger and logged; `dev_smoke` is for diagnostics only.
 
 ## Classical ranker selection
 

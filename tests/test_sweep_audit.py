@@ -36,7 +36,9 @@ def engine_two_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     store = ParquetStore(str(tmp_path))
     link_real_spy_data(tmp_path)
 
-    engine = ScanEngine(data_service=DataService(), store=store)
+    engine = ScanEngine(
+        purpose="dev_smoke", arm_id="liq-scan-tests", data_service=DataService(), store=store
+    )
     template = ScanQueryTemplate(
         universe_ref=[REAL_SYMBOL],
         window=TradingMinutesWindow(kind="trading_minutes", n=30),

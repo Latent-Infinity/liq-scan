@@ -42,6 +42,8 @@ liq-scan sweep \
   --start 2024-01-02 \
   --end 2024-12-31 \
   --data-root ./data \
+  --purpose dev_smoke \
+  --arm-id my-diagnostic \
   --output json
 ```
 

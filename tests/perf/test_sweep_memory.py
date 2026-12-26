@@ -244,6 +244,8 @@ def real_year_universe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     store = ParquetStore(str(tmp_path))
     engine = ScanEngine(
+        purpose="dev_smoke",
+        arm_id="liq-scan-tests",
         data_service=DataService(),
         store=store,
         provider=provider,

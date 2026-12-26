@@ -8,16 +8,16 @@ through JSON with no ceremony.
 
 ```python
 class ScanQuery(BaseModel):
-    universe_ref: str | list[str]      # name from the registry or explicit list
-    as_of: datetime                    # tz-aware
-    window: WindowSpec                 # see docs/window-spec.md
-    predicate: AnyPredicate            # see docs/predicates.md
+    universe_ref: str | list[str]  # name from the registry or explicit list
+    as_of: datetime  # tz-aware
+    window: WindowSpec  # see docs/window-spec.md
+    predicate: AnyPredicate  # see docs/predicates.md
     ranking: Literal["abs_move", "up", "down"] = "abs_move"
     limit: int | None = None
     include_extended_hours: bool = False
     metric_version: str = "midrange-endpoint-v1"
     split_handling: Literal["adjust", "exclude"] = "adjust"
-    tradable_ref: str | list[str] | None = None   # optional execution gate
+    tradable_ref: str | list[str] | None = None  # optional execution gate
 ```
 
 ## Validation rules
@@ -68,7 +68,9 @@ liq-scan execute \
   --tradable ai-chip-tradable-tradestation \
   --as-of 2026-06-13T20:00:00Z \
   --window trading_minutes:390 \
-  --threshold 5
+  --threshold 5 \
+  --purpose dev_smoke \
+  --arm-id my-diagnostic
 ```
 
 See `liq-data/docs/universes.md` for the underlying set-op primitives.

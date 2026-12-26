@@ -42,6 +42,10 @@ class TestCliBranches:
             app,
             [
                 "execute",
+                "--purpose",
+                "dev_smoke",
+                "--arm-id",
+                "liq-scan-tests",
                 "--universe",
                 "AAPL",
                 "--as-of",

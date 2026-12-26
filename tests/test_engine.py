@@ -143,6 +143,8 @@ def engine_with_universe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     )
     data_service = DataService()
     engine = ScanEngine(
+        purpose="dev_smoke",
+        arm_id="liq-scan-tests",
         data_service=data_service,
         store=store,
         provider="databento",
@@ -231,7 +233,9 @@ class TestMeanReversionEngine:
         link_real_spy_data(tmp_path)
 
         store = ParquetStore(str(tmp_path))
-        engine = ScanEngine(data_service=DataService(), store=store)
+        engine = ScanEngine(
+            purpose="dev_smoke", arm_id="liq-scan-tests", data_service=DataService(), store=store
+        )
         metric_version = "midrange-excursion-v1"
         query = ScanQuery(
             universe_ref=[REAL_SYMBOL],

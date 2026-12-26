@@ -76,7 +76,9 @@ def engine_and_query(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
                 )
             )
 
-    engine = ScanEngine(data_service=DataService(), store=store)
+    engine = ScanEngine(
+        purpose="dev_smoke", arm_id="liq-scan-tests", data_service=DataService(), store=store
+    )
     query = ScanQuery(
         universe_ref=symbols,
         as_of=session_open + timedelta(minutes=30),

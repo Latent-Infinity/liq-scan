@@ -99,7 +99,9 @@ def scan_stack(
     get_store.cache_clear()
 
     store = ParquetStore(str(tmp_path))
-    engine = ScanEngine(data_service=DataService(), store=store)
+    engine = ScanEngine(
+        purpose="dev_smoke", arm_id="liq-scan-tests", data_service=DataService(), store=store
+    )
     return engine, store, tmp_path
 
 
@@ -382,7 +384,12 @@ class TestFailureModesAndLogging:
         tmp_path: Path,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        engine = ScanEngine(data_service=_EmptyService(tmp_path), store=ParquetStore(str(tmp_path)))  # type: ignore[arg-type]
+        engine = ScanEngine(
+            purpose="dev_smoke",
+            arm_id="liq-scan-tests",
+            data_service=_EmptyService(tmp_path),
+            store=ParquetStore(str(tmp_path)),
+        )  # type: ignore[arg-type]
         caplog.set_level(logging.INFO, logger="liq.scan.engine")
 
         results = engine.execute(

@@ -4,7 +4,8 @@
 2. Compute window-actual boundaries via the calendar helper.
 3. Verify coverage manifest — raise :class:`CoverageGapError` on any
    uncovered (symbol × window) slice.
-4. Read bars via :meth:`ParquetStore.read_multi`.
+4. Read bars via :meth:`DataService.load` under the engine's declared
+   ``purpose`` and ``arm_id``, so the lockbox guard checks and logs them.
 5. Apply split handling (no-op stub when no corporate-actions table).
 6. Compute the midrange-endpoint move metric.
 7. Evaluate predicates, rank, truncate to ``limit``.
@@ -21,7 +22,7 @@ import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 from uuid import NAMESPACE_URL, uuid5
@@ -47,6 +48,7 @@ from liq.scan.predicates import MeanReversionExcursionPredicate, PredicateInput
 from liq.scan.query import ScanQuery, ScanQueryTemplate, ScanResult
 from liq.scan.sweep import SweepConfig, as_of_timestamps, filter_remaining
 from liq.scan.window import TradingMinutesWindow
+from liq.store.parquet import MultiReadResult
 
 if TYPE_CHECKING:
     from liq.data.service import DataService
@@ -84,7 +86,12 @@ class ScanEngine:
         dataset: str = _DEFAULT_DATASET,
         timeframe: str = _DEFAULT_TIMEFRAME,
         registry: object | None = None,
+        purpose: str,
+        arm_id: str,
     ) -> None:
+        # Bar reads declare what they are for; there is no default purpose.
+        self._purpose = purpose
+        self._arm_id = arm_id
         self._data_service = data_service
         self._store = store
         self._provider = provider
@@ -163,19 +170,14 @@ class ScanEngine:
                 missing=gaps,
             )
 
-        # Step 4 — read_multi.
-        keys = [f"{self._provider}/{sym}/bars/{self._timeframe}" for sym in symbols]
-        result = self._store.read_multi(
-            keys,
-            start=window_start,
-            end=window_end,
-        )
+        # Step 4 — guarded bar read.
+        result = self._read_bars(symbols, window_start, window_end)
         self._log_event(
             "read_multi",
             scan_run_id=scan_run_id,
             correlation_id=correlation_id,
             sweep_id=sweep_id,
-            keys_count=len(keys),
+            keys_count=len(symbols),
             missing_count=len(result.missing_keys),
             window_start=window_start.isoformat(),
             window_end=window_end.isoformat(),
@@ -323,8 +325,7 @@ class ScanEngine:
                 missing=gaps,
             )
 
-        keys = [f"{self._provider}/{sym}/bars/{self._timeframe}" for sym in symbols]
-        result = self._store.read_multi(keys, start=window_start, end=window_end)
+        result = self._read_bars(symbols, window_start, window_end)
         if result.missing_keys:
             missing = [
                 (key.split("/")[1], [(window_start, window_end)]) for key in result.missing_keys
@@ -490,6 +491,42 @@ class ScanEngine:
         return self._store
 
     # ----- internal helpers -----------------------------------------
+
+    def _read_bars(self, symbols: list[str], start: datetime, end: datetime) -> MultiReadResult:
+        """Read ``[start, end)`` across ``symbols`` through ``DataService.load``.
+
+        Returns the frame ``ParquetStore.read_multi`` returned for the same
+        request: rows inside the half-open window, a ``symbol`` column last,
+        sorted by symbol then timestamp, and keys with no files reported as
+        missing rather than read.
+        """
+        start, end = start.astimezone(UTC), end.astimezone(UTC)
+        first_day = start.date()
+        # The end bound is exclusive; the guard is told the last day read.
+        last_day = (end - timedelta(microseconds=1)).date()
+        frames: list[pl.DataFrame] = []
+        missing: list[str] = []
+        for sym in symbols:
+            key = f"{self._provider}/{sym}/bars/{self._timeframe}"
+            # exists() first: a non-1m load of a missing key would build and
+            # write an aggregate, which read_multi never did.
+            if not self._data_service.exists(self._provider, sym, self._timeframe):
+                missing.append(key)
+                continue
+            df = self._data_service.load(
+                self._provider,
+                sym,
+                self._timeframe,
+                start=first_day,
+                end=last_day,
+                purpose=self._purpose,
+                arm_id=self._arm_id,
+            )
+            df = df.filter((pl.col("timestamp") >= start) & (pl.col("timestamp") < end))
+            frames.append(df.with_columns(pl.lit(sym).alias("symbol")))
+        data = pl.concat(frames, how="diagonal_relaxed") if frames else pl.DataFrame()
+        data = pl.DataFrame() if data.is_empty() else data.sort(["symbol", "timestamp"])
+        return MultiReadResult(data=data, missing_keys=tuple(sorted(missing)))
 
     @staticmethod
     def _log_event(

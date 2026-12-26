@@ -92,7 +92,9 @@ def engine_with_universe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             )
 
     data_service = DataService()
-    engine = ScanEngine(data_service=data_service, store=store)
+    engine = ScanEngine(
+        purpose="dev_smoke", arm_id="liq-scan-tests", data_service=data_service, store=store
+    )
     yield engine, session_open
     get_settings.cache_clear()
     get_store.cache_clear()

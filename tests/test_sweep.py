@@ -122,7 +122,9 @@ def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     get_store.cache_clear()
 
     store = ParquetStore(str(tmp_path))
-    eng = ScanEngine(data_service=DataService(), store=store)
+    eng = ScanEngine(
+        purpose="dev_smoke", arm_id="liq-scan-tests", data_service=DataService(), store=store
+    )
     yield eng, tmp_path
     get_settings.cache_clear()
     get_store.cache_clear()

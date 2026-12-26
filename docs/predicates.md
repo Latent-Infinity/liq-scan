@@ -10,7 +10,7 @@ growing query keywords.
 ```python
 class PredicateInput(BaseModel):
     symbol: str
-    move_pct: float           # signed; "up" is positive
+    move_pct: float  # signed; "up" is positive
     dollar_volume: Decimal
     price: Decimal
     bar_count: int

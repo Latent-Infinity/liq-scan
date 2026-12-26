@@ -13,7 +13,7 @@ import sys
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any
 
 import typer
 
@@ -55,22 +55,33 @@ def _json_default(value: Any) -> Any:
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
-def _build_engine(data_root: Path) -> Any:
-    """Construct DataService + ParquetStore + ScanEngine wired together."""
+def _build_engine(data_root: Path, *, purpose: str, arm_id: str) -> Any:
+    """Construct DataService + ScanEngine wired together."""
     from liq.data.service import DataService
     from liq.data.settings import get_settings, get_store
     from liq.data.universes import UniverseRegistry
     from liq.scan.engine import ScanEngine
-    from liq.store.parquet import ParquetStore
 
     os.environ["DATA_ROOT"] = str(data_root)
     get_settings.cache_clear()
     get_store.cache_clear()
 
     data_service = DataService()
-    store = ParquetStore(str(data_root))
     registry = UniverseRegistry(data_root)
-    return ScanEngine(data_service=data_service, store=store, registry=registry)
+    return ScanEngine(
+        data_service=data_service,
+        store=data_service.store,
+        registry=registry,
+        purpose=purpose,
+        arm_id=arm_id,
+    )
+
+
+_PURPOSE_HELP = (
+    "Declared purpose of the bar reads, checked by liq-data's lockbox guard: "
+    "a research purpose, or 'dev_smoke' for a diagnostic run."
+)
+_ARM_ID_HELP = "Research arm id, or the component name for a 'dev_smoke' run."
 
 
 @app.command("execute")
@@ -98,6 +109,8 @@ def execute(
         help="Root directory for parquet store + manifest (default: ./data).",
     ),
     output: str = typer.Option("json", "--output", help="json|table (table is a fallback)."),
+    purpose: str = typer.Option(..., "--purpose", help=_PURPOSE_HELP),
+    arm_id: str = typer.Option(..., "--arm-id", help=_ARM_ID_HELP),
 ) -> None:
     """Run one ScanQuery and emit the ranked result list."""
     from liq.scan.predicates import MovePredicate
@@ -132,7 +145,11 @@ def execute(
         tradable_ref=tradable_ref,
     )
 
-    engine = _build_engine(data_root if data_root is not None else Path.cwd() / "data")
+    engine = _build_engine(
+        data_root if data_root is not None else Path.cwd() / "data",
+        purpose=purpose,
+        arm_id=arm_id,
+    )
 
     try:
         results = engine.execute(query)
@@ -170,6 +187,8 @@ def sweep_cmd(
     ),
     data_root: Path | None = typer.Option(None, "--data-root"),
     output: str = typer.Option("json", "--output", help="json|table"),
+    purpose: str = typer.Option(..., "--purpose", help=_PURPOSE_HELP),
+    arm_id: str = typer.Option(..., "--arm-id", help=_ARM_ID_HELP),
 ) -> None:
     """Run a historical sweep of a ScanQueryTemplate."""
     from datetime import date as _date
@@ -185,13 +204,17 @@ def sweep_cmd(
     template = load_query_template(query)
     config = SweepConfig(
         query_name=query_name or query.stem,
-        cadence=cast(Literal["session_close", "minutes_n"], cadence),
+        cadence=cadence,
         start=_date.fromisoformat(start),
         end=_date.fromisoformat(end),
         interval_minutes=interval_minutes,
     )
 
-    engine = _build_engine(data_root if data_root is not None else Path.cwd() / "data")
+    engine = _build_engine(
+        data_root if data_root is not None else Path.cwd() / "data",
+        purpose=purpose,
+        arm_id=arm_id,
+    )
 
     try:
         artifacts = engine.sweep(template, config)

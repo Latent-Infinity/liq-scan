@@ -77,6 +77,10 @@ predicate:
             app,
             [
                 "sweep",
+                "--purpose",
+                "dev_smoke",
+                "--arm-id",
+                "liq-scan-tests",
                 "--query",
                 str(query_path),
                 "--start",

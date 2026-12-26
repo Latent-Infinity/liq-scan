@@ -38,4 +38,4 @@ CLI shorthand: `--window sessions:3` (last three trading days).
 
 Every kind exposes `.resolve(as_of) -> (start, end)`. The engine
 calls it once per query to get the half-open `[start, end)` bounds
-for `read_multi`.
+for the bar read.
