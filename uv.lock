@@ -943,7 +943,7 @@ provides-extras = ["s3", "gcs", "dev"]
 
 [[package]]
 name = "liq-ta"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "../liq-ta/crates/liq-ta-python" }
 dependencies = [
     { name = "numpy" },
